@@ -13,14 +13,15 @@ const { values, positionals } = parseArgs({
     'max-proofs': { type: 'string', default: '20' },
   },
 });
-const { LOOPY_MODEL_URL: url, LOOPY_MODEL: name, LOOPY_MODEL_KEY: key, LOOPY_HUNT_EFFORT, LOOPY_MAX_TOKENS } = process.env;
+const { LOOPY_MODEL_URL: url, LOOPY_MODEL: name, LOOPY_MODEL_KEY: key, LOOPY_HUNT_EFFORT, LOOPY_PROVE_EFFORT, LOOPY_MAX_TOKENS, LOOPY_AT_ONCE } = process.env;
 const minutes = Number(values.minutes);
 const maxProofs = Number(values['max-proofs']);
 
 if (!positionals[0] || !url || !name || !(minutes > 0) || !(maxProofs >= 0)) {
   console.error(`Usage: node src/cli.js <project folder> [--minutes 60] [--max-proofs 20] [--out reports]
 Set LOOPY_MODEL_URL (e.g. http://localhost:8080/v1) and LOOPY_MODEL first. LOOPY_MODEL_KEY is optional.
-For a small local model, LOOPY_HUNT_EFFORT=none skips long thinking while reading, and LOOPY_MAX_TOKENS caps each answer.`);
+For a small local model, LOOPY_HUNT_EFFORT=none and LOOPY_PROVE_EFFORT=none skip long thinking while reading and proving, and LOOPY_MAX_TOKENS caps each answer.
+LOOPY_AT_ONCE is how many questions the model server can answer at the same time (normally 1).`);
   process.exit(2);
 }
 
@@ -35,7 +36,7 @@ fs.mkdirSync(out, { recursive: true });
 
 const result = await review({
   root, maxProofs, signal: stop.signal, model: createModel({
-    url, name, key, effort: { suspects: LOOPY_HUNT_EFFORT },
+    url, name, key, effort: { suspects: LOOPY_HUNT_EFFORT, proof: LOOPY_PROVE_EFFORT }, atOnce: Number(LOOPY_AT_ONCE ?? 1),
     ...(LOOPY_MAX_TOKENS && { maxTokens: Number(LOOPY_MAX_TOKENS) }),
   }), log: console.log,
   // Saved after every step, so a stopped run still leaves a report.

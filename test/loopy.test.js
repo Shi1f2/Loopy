@@ -50,6 +50,8 @@ const PROOFS = {
 
 let server, url, root;
 const seen = [];
+let busy = 0;
+let mostBusy = 0;
 
 before(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'loopy-sample-'));
@@ -64,6 +66,9 @@ before(async () => {
     let raw = '';
     for await (const chunk of req) raw += chunk;
     seen.push(raw);
+    mostBusy = Math.max(mostBusy, ++busy);
+    res.on('close', () => busy--);
+    await new Promise((r) => setTimeout(r, 20));
     const body = JSON.parse(raw);
     const user = body.messages[1].content;
     const kind = body.response_format.json_schema.name;
@@ -96,6 +101,7 @@ after(() => {
 test('only real, reproducible bugs are called proven', { timeout: 600_000 }, async () => {
   const result = await review({ root, model: createModel({ url, name: 'pretend' }) });
   assert.deepEqual(result.problems, []);
+  assert.equal(mostBusy, 1, 'the model gets one question at a time');
   assert.equal(result.state, 'finished');
   const by = Object.fromEntries(result.findings.map((f) => [f.title, f]));
   assert.equal(by['REAL PY'].status, 'proven', by['REAL PY'].reason);

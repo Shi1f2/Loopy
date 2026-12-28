@@ -1,10 +1,27 @@
 // Talks to any server with an OpenAI-style /chat/completions address
 // (llama.cpp, Ollama, vLLM), so the model is a setting, not a code change.
 
-export function createModel({ url, name, key, timeoutMs = 20 * 60_000, maxTokens = 16_000, effort = {} }) {
+export function createModel({ url, name, key, timeoutMs = 20 * 60_000, maxTokens = 16_000, effort = {}, atOnce = 1 }) {
   const usage = { calls: 0, tokensIn: 0, tokensOut: 0 };
 
-  async function ask({ system, user, schema, schemaName, signal }) {
+  // A home computer answers one question at a time. Waiting here instead of at the server
+  // matters because Node gives up on a request that gets no reply for 5 minutes.
+  let free = atOnce;
+  const queue = [];
+  async function takeTurn(work) {
+    if (free > 0) free--;
+    else await new Promise((resolve) => queue.push(resolve));
+    try {
+      return await work();
+    } finally {
+      if (queue.length) queue.shift()();
+      else free++;
+    }
+  }
+
+  const ask = (question) => takeTurn(() => askNow(question));
+
+  async function askNow({ system, user, schema, schemaName, signal }) {
     const body = {
       model: name,
       // Streamed because Node drops a reply that takes over 5 minutes to start.

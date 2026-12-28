@@ -11,6 +11,7 @@
     "url": "http://127.0.0.1:11434/v1",
     "name": "loopy-nanbeige",
     "huntEffort": "none",
+    "proveEffort": "none",
     "maxTokens": 8000
   },
   "push": {

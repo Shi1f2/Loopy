@@ -47,7 +47,7 @@ export function checkConfig(raw) {
       `the folder of "${name}" must be a full path. Write it with forward slashes, like C:/Users/me/my-app.`);
   }
 
-  const settings = { url: 'http://127.0.0.1:11434/v1', name: 'loopy-nanbeige', huntEffort: 'none', maxTokens: 8000, ...model };
+  const settings = { url: 'http://127.0.0.1:11434/v1', name: 'loopy-nanbeige', huntEffort: 'none', proveEffort: 'none', maxTokens: 8000, ...model };
   need(URL.canParse(settings.url), '"model.url" must be a web address.');
   need(isText(settings.name), '"model.name" must be the name of a model.');
   need(Number.isInteger(settings.maxTokens) && settings.maxTokens > 0, '"model.maxTokens" must be a whole number.');

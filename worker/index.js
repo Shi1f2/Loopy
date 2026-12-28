@@ -50,11 +50,11 @@ async function main() {
   const letSleep = values['keep-awake'] ? keepAwake({ log }) : () => {};
   const db = createDb(connect(config, { store }));
   if (!config.push) log('No "push" settings in loopy.config.json, so the phone gets no notifications.');
-  const { url, name, key, huntEffort, maxTokens } = config.model;
+  const { url, name, key, huntEffort, proveEffort, maxTokens } = config.model;
   try {
     await runWorker({
       db, config, signal: stop.signal, review, log,
-      createModel: () => createModel({ url, name, key, maxTokens, effort: { suspects: huntEffort } }),
+      createModel: () => createModel({ url, name, key, maxTokens, effort: { suspects: huntEffort, proof: proveEffort } }),
       checkReady: (signal) => checkReady(config.model, signal),
       notify: createNotifier({ db, push: config.push, log }),
     });

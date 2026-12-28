@@ -32,6 +32,7 @@ Press Ctrl+C to quit. A review that is busy is stopped and marked as stopped. Pr
 | `projects` | One line per project: the name on your phone, then its folder. Use forward slashes: `C:/Users/me/my-app`. |
 | `model.url`, `model.name` | Where the AI model runs and what it is called. |
 | `model.huntEffort` | How long the model thinks while reading files. `none` is fastest. |
+| `model.proveEffort` | The same, while writing the tests that prove a bug. |
 | `model.maxTokens` | The longest answer the model may give. |
 | `push` | The keys for notifications. Make them once with `npx web-push generate-vapid-keys`. The public key also goes in the phone page's settings. `subject` is `mailto:` plus your email. Leave `push` out if you don't want notifications. |
 

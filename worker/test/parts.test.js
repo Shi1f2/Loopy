@@ -158,7 +158,7 @@ test('only a public key is accepted', () => {
 });
 
 test('settings get defaults and clear errors', (t) => {
-  assert.deepEqual(checkConfig(settings()).model, { url: 'http://127.0.0.1:11434/v1', name: 'loopy-nanbeige', huntEffort: 'none', maxTokens: 8000 });
+  assert.deepEqual(checkConfig(settings()).model, { url: 'http://127.0.0.1:11434/v1', name: 'loopy-nanbeige', huntEffort: 'none', proveEffort: 'none', maxTokens: 8000 });
   assert.throws(() => checkConfig(settings({ projects: { app: 'relative/path' } })), /full path/);
   assert.throws(() => checkConfig(settings({ supabase: { url: 'http://example.com', publishableKey: 'sb_publishable_a' } })), /https/);
   const file = path.join(tempFolder(t, 'loopy-test-config-'), 'c.json');
