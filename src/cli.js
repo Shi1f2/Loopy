@@ -40,7 +40,7 @@ fs.mkdirSync(out, { recursive: true });
 
 const result = await review({
   root, maxProofs, testsOnly, signal: stop.signal, model: testsOnly ? undefined : createModel({
-    url, name, key, effort: { suspects: LOOPY_HUNT_EFFORT, proof: LOOPY_PROVE_EFFORT }, atOnce: Number(LOOPY_AT_ONCE ?? 1),
+    url, name, key, effort: { suspects: LOOPY_HUNT_EFFORT, test_suspects: LOOPY_HUNT_EFFORT, proof: LOOPY_PROVE_EFFORT }, atOnce: Number(LOOPY_AT_ONCE ?? 1),
     ...(LOOPY_MAX_TOKENS && { maxTokens: Number(LOOPY_MAX_TOKENS) }),
   }), log: console.log,
   // Saved after every step, so a stopped run still leaves a report.

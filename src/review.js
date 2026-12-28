@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { copyProject, isReviewable, LANGUAGES, listFiles, redact } from './project.js';
+import { copyProject, isReviewable, isTestFile, LANGUAGES, listFiles, redact, relatedFiles } from './project.js';
 import { addTest, buildImage, runTest, TEST_FILE } from './sandbox.js';
 import { checkTests } from './testcheck.js';
 
@@ -65,6 +65,43 @@ Report only what you can point to on a specific line. An empty list is a good an
     user: `File: ${file}\n\n${numbered(source)}`,
   });
   return suspects.map((s) => ({ ...s, file }));
+}
+
+/** Asks the model whether a test means anything, given the code it checks. */
+export async function huntTest(model, file, source, related, signal) {
+  const code = [{ file, text: source }, ...related]
+    .map((f, i) => `${i ? 'Also used' : 'Test file'}: ${f.file}\n\n${numbered(f.text)}`).join('\n\n');
+  const { suspects } = await model.ask({
+    schemaName: 'test_suspects', schema: SUSPECTS, signal,
+    system: `You check whether tests can be trusted. ${RULES}
+The question is: could this test pass even though the code it checks is wrong?
+Follow every check step by step. What value really comes back? What does the comparison really do? What happens when it fails? Does anything change, hide or skip the result?
+Report each reason the result can't be trusted, on the line of ${file} where it matters, with kind "workaround". Say in "why" exactly how a wrong answer would still pass.
+A plain test that would fail when the code breaks is fine. Too few test cases is not a reason. An empty list is a good answer. Use plain, simple words.`,
+    user: code,
+  });
+  return suspects.map((s) => ({ ...s, kind: 'workaround', file }));
+}
+
+/** The AI is good at spotting fake tests but also doubts honest ones, so its claims need proof.
+ * A claim about a test that the experiments caught becomes that finding's explanation. */
+export function matchClaims(findings, claims) {
+  const left = new Set(claims);
+  for (const finding of findings) {
+    const [best] = [...left]
+      .filter((c) => c.file === finding.file || c.related.includes(finding.file))
+      .sort((x, y) => (y.file === finding.file) - (x.file === finding.file) || Math.abs(x.line - finding.line) - Math.abs(y.line - finding.line));
+    if (!best) continue;
+    left.delete(best);
+    finding.explanation = `The AI also spotted this: ${best.why}`;
+  }
+  return [...left].map(({ related, ...claim }) => ({
+    ...claim,
+    status: 'unproven',
+    reason: claim.file.endsWith('.py')
+      ? 'when Loopy changed the test so that it had to fail, it did fail, or this could not be tried'
+      : 'only Python tests can be proven so far',
+  }));
 }
 
 export function applyEdits(source, edits) {
@@ -153,7 +190,7 @@ const RANK = { high: 0, medium: 1, low: 2 };
 
 export async function review({ root, name = path.basename(root), model, testsOnly = false, maxProofs = 20, signal, onProgress = () => {}, log = () => {} }) {
   const files = listFiles(root);
-  const targets = testsOnly ? [] : files.filter(isReviewable);
+  const targets = testsOnly ? [] : files.filter((file) => isTestFile(file) || isReviewable(file));
   const result = {
     project: name, model: model?.name ?? 'no AI, tests only', startedAt: new Date().toISOString(),
     state: 'running', filesTotal: targets.length, filesRead: 0, findings: [], problems: [], usage: model?.usage,
@@ -161,10 +198,13 @@ export async function review({ root, name = path.basename(root), model, testsOnl
   const save = () => { result.updatedAt = new Date().toISOString(); onProgress(result); };
   save();
   let resultsAreFaked = false;
+  let testFindings = [];
+  const testClaims = [];
   try {
     try {
       const tests = await checkTests({ root, files, signal, log });
-      result.findings.push(...tests.findings);
+      testFindings = tests.findings;
+      result.findings.push(...testFindings);
       result.problems.push(...tests.problems);
       result.checksExamined = tests.checked;
       resultsAreFaked = tests.resultsAreFaked;
@@ -183,8 +223,15 @@ export async function review({ root, name = path.basename(root), model, testsOnl
       }
       log(`reading ${file}`);
       try {
-        for (const s of await hunt(model, file, redact(source), signal)) {
-          result.findings.push({ ...s, status: s.kind === 'workaround' ? 'opinion' : 'waiting' });
+        const read = (other) => redact(fs.readFileSync(path.join(root, other), 'utf8'));
+        if (isTestFile(file)) {
+          const related = relatedFiles(file, source, files, read);
+          const claims = await huntTest(model, file, redact(source), related, signal);
+          testClaims.push(...claims.map((c) => ({ ...c, related: related.map((f) => f.file) })));
+        } else {
+          for (const s of await hunt(model, file, redact(source), signal)) {
+            result.findings.push({ ...s, status: s.kind === 'workaround' ? 'opinion' : 'waiting' });
+          }
         }
         result.filesRead++;
       } catch (error) {
@@ -193,6 +240,9 @@ export async function review({ root, name = path.basename(root), model, testsOnl
       }
       save();
     }
+
+    result.findings.push(...matchClaims(testFindings, testClaims));
+    save();
 
     const images = {};
     const waiting = result.findings.filter((f) => f.status === 'waiting').sort((a, b) => RANK[a.severity] - RANK[b.severity]);

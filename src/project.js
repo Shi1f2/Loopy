@@ -31,9 +31,32 @@ export function listFiles(root) {
   return out.sort();
 }
 
-export function isReviewable(file) {
-  if (!LANGUAGES[path.extname(file)]) return false;
-  return !/(^|\/)(tests?|__tests__)\/|(^|\/)test_|[._]test\.|\.spec\.|\.d\.ts$|\.min\.js$/.test(file);
+export const isTestFile = (file) => Boolean(LANGUAGES[path.extname(file)])
+  && /(^|\/)(tests?|__tests__)\/|(^|\/)(test|check|verify)_|(^|\/)conftest\.py$|[._]test\.|\.spec\./.test(file);
+
+export const isReviewable = (file) => Boolean(LANGUAGES[path.extname(file)])
+  && !isTestFile(file) && !/\.d\.ts$|\.min\.js$/.test(file);
+
+/** The files a test uses, so it can be judged together with the code it checks. */
+export function relatedFiles(file, source, files, read, maxChars = 20_000) {
+  const words = new Set(source.match(/[\w-]+/g));
+  const stem = (f) => path.posix.basename(f).split('.')[0];
+  const found = [];
+  let room = maxChars;
+  const visit = (candidates) => {
+    for (const other of candidates) {
+      if (other === file || found.some((f) => f.file === other) || !LANGUAGES[path.extname(other)]) continue;
+      if (stem(other) !== 'conftest' && !words.has(stem(other))) continue;
+      const text = read(other);
+      if (text.length > room) continue;
+      room -= text.length;
+      found.push({ file: other, text });
+      for (const word of text.match(/[\w-]+/g) ?? []) words.add(word);
+    }
+  };
+  visit(files);
+  visit(files); // Once more, for files used by the files just added.
+  return found;
 }
 
 export function copyProject(root, files, dest) {
