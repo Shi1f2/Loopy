@@ -15,7 +15,8 @@ const TEST_COMMAND = {
 };
 
 // A pretend browser page, so tests can use window, document and React screens.
-const DOM_SETUP = "import{GlobalRegistrator}from'@happy-dom/global-registrator';GlobalRegistrator.register({url:'http://localhost/'});globalThis.IS_REACT_ACT_ENVIRONMENT=true;";
+// Style files mean nothing to Node, so they load as empty files.
+const DOM_SETUP = "import{registerHooks}from'node:module';registerHooks({load:(url,context,next)=>url.split('?')[0].endsWith('.css')?{format:'commonjs',source:'',shortCircuit:true}:next(url,context)});import{GlobalRegistrator}from'@happy-dom/global-registrator';GlobalRegistrator.register({url:'http://localhost/'});globalThis.IS_REACT_ACT_ENVIRONMENT=true;";
 
 const TSCONFIG = 'tsconfig.loopy.json';
 

@@ -21,6 +21,7 @@ def double(n):
 `;
 const JS = `export function lastItem(list) {\n  return list[list.length];\n}\n`;
 const TSX = `import { useState } from 'react';
+import './look.css';
 export function Counter() {
   const [n, setN] = useState(0);
   return <button onClick={() => setN(n + 2)}>{n}</button>;
@@ -68,6 +69,7 @@ before(async () => {
   fs.writeFileSync(path.join(root, 'last.mjs'), JS);
   fs.mkdirSync(path.join(root, 'src'));
   fs.writeFileSync(path.join(root, 'src', 'Cart.tsx'), TSX);
+  fs.writeFileSync(path.join(root, 'src', 'look.css'), 'html body{height:auto}');
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'sample', dependencies: { react: '^19', 'react-dom': '^19' } }));
   fs.writeFileSync(path.join(root, 'tsconfig.json'), JSON.stringify({ compilerOptions: { jsx: 'preserve', module: 'esnext', moduleResolution: 'bundler', paths: { '@/*': ['./src/*'] } } }));
   fs.writeFileSync(path.join(root, '.env'), 'PASSWORD=hunter2hunter2');
@@ -89,7 +91,8 @@ before(async () => {
     } else if (kind === 'proof') {
       answer = { explanation: '', ...PROOFS[Object.keys(PROOFS).find((t) => user.includes(t))] };
     } else {
-      answer = { valid: !user.includes('INVENTED RULE'), reason: 'nobody asked for this' };
+      const invented = user.includes('INVENTED RULE');
+      answer = { where: 'calc.py', reach: 'normal use', intended: false, invented, reason: 'nobody asked for this' };
     }
     const text = `<think>{hm}</think>${JSON.stringify(answer)}`;
     const send = (data) => res.write(`data: ${JSON.stringify(data)}\n\n`);
@@ -150,6 +153,8 @@ test('helpers', () => {
   assert.equal(mergeReads([[s(5, 'one'), s(5, 'other bug')]]).length, 2, 'one read never merges with itself');
   assert.equal(codeOnly('Hi:\n```ts\nlet a;\n```\nBye'), 'let a;\n');
   assert.equal(codeOnly('let a = `b`;'), 'let a = `b`;');
+  assert.equal(codeOnly('import a;\\nimport b;\\n\\nt(\\"x\\");\\n'), 'import a;\nimport b;\n\nt("x");\n');
+  assert.equal(codeOnly('print("a\\nb")'), 'print("a\\nb")');
   assert.throws(() => applyEdits('a a', [{ find: 'a', replace: 'b' }]), /exactly once/);
   assert.equal(applyEdits('x = 1', [{ find: '1', replace: "$&$'" }]), "x = $&$'");
   assert.deepEqual(parseJson('<think>{no}</think>```json\n{"a":1}\n```'), { a: 1 });
