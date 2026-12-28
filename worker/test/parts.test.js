@@ -1,15 +1,18 @@
 // The smaller parts: uploads, notifications, settings, sign-in, copies and database questions.
 import assert from 'node:assert/strict';
+import { createECDH, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { PassThrough } from 'node:stream';
 import { test } from 'node:test';
+import { generateRequestDetails, generateVAPIDKeys } from 'web-push';
 import { checkDocker, checkModel } from '../checks.js';
 import { checkConfig, isPublicKey, loadConfig } from '../config.js';
 import { COPY_PREFIX, deleteCopy, makeCopy, removeLeftoverCopies } from '../copy.js';
 import { createDb } from '../db.js';
-import { login } from '../login.js';
+import { askCredentials, login } from '../login.js';
 import { createNotifier, isPushService, toMessage } from '../push.js';
 import { connect, createSessionStore, hasSession } from '../session.js';
 import { createCleaner, createUploader, toRow } from '../uploader.js';
@@ -132,6 +135,18 @@ test('a notification holds counts and the project name only', () => {
   assert.deepEqual(message, { title: 'Loopy: app', body: 'Finished: 1 proven bug, 0 not proven, 1 workaround.', runId: 'r1' });
 });
 
+test('web-push accepts what the worker gives it', async () => {
+  const phone = createECDH('prime256v1');
+  const keys = { p256dh: phone.generateKeys('base64url'), auth: randomBytes(16).toString('base64url') };
+  const db = fakeDb({ subscriptions: [{ id: 1, endpoint: APPLE, keys }] });
+  const made = [];
+  const send = async (...args) => { made.push(generateRequestDetails(...args)); };
+  await createNotifier({ db, push: { ...generateVAPIDKeys(), subject: push.subject }, send })({ runId: 'r1', project: 'app', status: 'failed' });
+  assert.equal(made[0].endpoint, APPLE);
+  assert.match(made[0].headers.Authorization, /^vapid /);
+  assert.ok(made[0].body.length > 50);
+});
+
 // ---- Settings
 
 test('only a public key is accepted', () => {
@@ -189,6 +204,18 @@ test('signing in saves the session but not the password, and refreshed tokens ar
   mode = 'online';
   await createDb(connect(config, { store, autoRefresh: false, realFetch })).touchWorker('w1');
   assert.match(fs.readFileSync(file, 'utf8'), /refresh-2/);
+});
+
+test('the password is not shown while typing', async () => {
+  const input = Object.assign(new PassThrough(), { isTTY: true, setRawMode() {} });
+  const output = new PassThrough();
+  const answer = askCredentials(input, output);
+  input.write('a@b.c\r');
+  await new Promise((resolve) => { setTimeout(resolve, 20); });
+  input.write('hunter2\r');
+  assert.deepEqual(await answer, { email: 'a@b.c', password: 'hunter2' });
+  const shown = String(output.read());
+  assert.ok(shown.includes('a@b.c') && !shown.includes('hunter'));
 });
 
 test('a wrong password gives a clear message', async (t) => {
