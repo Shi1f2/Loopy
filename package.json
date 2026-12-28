@@ -1,0 +1,11 @@
+{
+  "name": "loopy",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "loopy": "node src/cli.js",
+    "test": "node --test test/loopy.test.js"
+  }
+}
