@@ -1,0 +1,21 @@
+{
+  "supabase": {
+    "url": "https://YOUR-PROJECT.supabase.co",
+    "publishableKey": "sb_publishable_..."
+  },
+  "worker": { "name": "My laptop" },
+  "projects": {
+    "my-app": "C:/Users/me/Desktop/my-app"
+  },
+  "model": {
+    "url": "http://127.0.0.1:11434/v1",
+    "name": "loopy-nanbeige",
+    "huntEffort": "none",
+    "maxTokens": 8000
+  },
+  "push": {
+    "publicKey": "...",
+    "privateKey": "...",
+    "subject": "mailto:you@example.com"
+  }
+}
