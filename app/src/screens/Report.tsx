@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type { Backend, Finding, FindingStatus, Run } from '../data/types.ts';
-import { diffLines, duration, isActive, plural, sortFindings } from '../logic.ts';
+import { diffLines, duration, endingOf, isActive, plural, sortFindings } from '../logic.ts';
 import { ActiveRun, NotLoaded, TopBar } from '../ui.tsx';
 import type { Loopy } from '../useLoopy.ts';
 
@@ -52,9 +52,11 @@ export function Report({ backend, loopy }: { backend: Backend; loopy: Loopy }) {
 function Outcome({ run, proven }: { run: Run; proven: number }) {
   const ended = {
     failed: 'The run broke off early',
-    stopped: run.stop_requested ? 'You stopped it' : 'Time was up',
-    finished: 'Finished', queued: '', running: '',
-  }[run.status];
+    'you-stopped': 'You stopped it',
+    'laptop-closed': 'Loopy was closed on the laptop',
+    'time-up': 'Time was up',
+    finished: 'Finished',
+  }[endingOf(run)];
   const took = run.started_at && run.finished_at ? Math.max(1, Math.round((Date.parse(run.finished_at) - Date.parse(run.started_at)) / 60_000)) : 0;
   const day = new Date(run.finished_at ?? run.requested_at).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   return (

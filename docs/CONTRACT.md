@@ -11,7 +11,7 @@ One account, made by hand in Supabase; public sign-up is off. Page and worker bo
 1. Page inserts a `runs` row: `project_id`, `minutes`, `max_proofs`. It starts as `queued`. A second active run for the same project is refused by the database (error code 23505).
 2. Worker claims it: update to `running`, `started_at`, only where `status = 'queued'`. One run at a time, oldest first, only for its own projects.
 3. To stop, the page sets `stop_requested = true`. A queued run becomes `stopped` by whichever side handles it first; a running one is aborted by the worker, which then writes `stopped`.
-4. Worker ends every run as `finished`, `stopped` or `failed`, with `finished_at`.
+4. Worker ends every run as `finished`, `stopped` or `failed`, with `finished_at`. Reaching the time limit counts as `finished`, with a problem line. `stopped` without `stop_requested` means the worker was closed on the laptop.
 5. While running, the worker sets `heartbeat_at` every 20 s, and `workers.last_seen` every 20 s even when idle. The page calls a worker offline after 60 s without `last_seen`.
 6. On start, the worker marks its own leftover `running` runs as `failed` with a problem line saying the worker restarted.
 

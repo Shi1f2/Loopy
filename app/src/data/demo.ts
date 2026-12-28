@@ -110,7 +110,7 @@ export function createDemo(): Backend {
     ],
     runs: [
       past(4, SHOP, 'finished', 60 * 13, 180, 141, PLAN, { problems: ['src/data/countries.ts: skipped, too long'] }),
-      past(3, GYM, 'stopped', 60 * 27, 30, 30, [PLAN[4]!, PLAN[3]!], { files_total: 22, files_read: 22 }),
+      past(3, GYM, 'finished', 60 * 27, 30, 30, [PLAN[4]!, PLAN[3]!], { files_total: 22, files_read: 22 }),
       past(2, SHOP, 'failed', 60 * 50, 60, 2, [], { files_read: 0, problems: ['The AI on your laptop did not answer.'] }),
       past(1, OLD, 'finished', 60 * 24 * 9, 60, 38, [PLAN[1]!], { files_total: 17, files_read: 17 }),
     ],

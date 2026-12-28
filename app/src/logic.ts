@@ -14,6 +14,14 @@ export function laptopState(worker: Pick<Worker, 'last_seen'> | undefined, now: 
 
 export const isActive = (run: Pick<Run, 'status'>) => run.status === 'queued' || run.status === 'running';
 
+/** How a run ended. A run that used all its time is "finished"; its other checks are listed as not tried. */
+export function endingOf(run: Run): 'finished' | 'time-up' | 'you-stopped' | 'laptop-closed' | 'failed' {
+  if (run.status === 'failed') return 'failed';
+  if (run.status === 'stopped') return run.stop_requested ? 'you-stopped' : 'laptop-closed';
+  const lasted = run.started_at && run.finished_at ? Date.parse(run.finished_at) - Date.parse(run.started_at) : 0;
+  return lasted >= run.minutes * MINUTE ? 'time-up' : 'finished';
+}
+
 const RANK = { high: 0, medium: 1, low: 2 };
 export const sortFindings = (findings: Finding[]) =>
   [...findings].sort((a, b) => RANK[a.severity] - RANK[b.severity] || a.position - b.position);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Finding, Run } from '../src/data/types.ts';
-import { ago, diffLines, duration, isOnline, laptopState, merge, minutesLeft, newestFirst, sortFindings, stepOf, timeUsed } from '../src/logic.ts';
+import { ago, diffLines, duration, endingOf, isOnline, laptopState, merge, minutesLeft, newestFirst, sortFindings, stepOf, timeUsed } from '../src/logic.ts';
 
 const NOW = Date.parse('2026-12-28T12:00:00Z');
 const at = (seconds: number) => new Date(NOW + seconds * 1000).toISOString();
@@ -17,6 +17,16 @@ test('a laptop is offline 60 seconds after it was last seen', () => {
   assert.equal(isOnline({ last_seen: at(-60) }, NOW), false);
   assert.equal(isOnline({ last_seen: at(5) }, NOW), true, 'laptop clock slightly ahead');
   assert.equal(isOnline(undefined, NOW), false);
+});
+
+test('says truthfully how a run ended', () => {
+  const ended = (over: Partial<Run>) => endingOf(run({ finished_at: at(600), ...over }));
+  assert.equal(ended({ status: 'finished' }), 'finished');
+  assert.equal(ended({ status: 'finished', finished_at: at(3601) }), 'time-up');
+  assert.equal(ended({ status: 'stopped', stop_requested: true }), 'you-stopped');
+  assert.equal(ended({ status: 'stopped' }), 'laptop-closed');
+  assert.equal(ended({ status: 'stopped', started_at: null, stop_requested: true }), 'you-stopped');
+  assert.equal(ended({ status: 'failed' }), 'failed');
 });
 
 test('a phone that just woke up does not claim the laptop is off before checking', () => {

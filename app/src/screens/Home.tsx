@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import type { Backend, Home as HomeData, Project, Run } from '../data/types.ts';
-import { ago, count, duration, isActive, laptopState, newestFirst } from '../logic.ts';
+import { ago, count, duration, endingOf, isActive, laptopState, newestFirst } from '../logic.ts';
 import { type PushState, pushState } from '../push.ts';
 import { ActiveRun, Logo, NotLoaded, Track, useAction } from '../ui.tsx';
 import type { Loopy } from '../useLoopy.ts';
@@ -138,7 +138,7 @@ function PushNudge() {
 
 function PastRun({ run, name, now }: { run: Run; name: string; now: number }) {
   const proven = count(run, 'proven');
-  const how = { finished: '', stopped: run.stop_requested ? 'Stopped' : 'Time was up', failed: 'Failed', queued: '', running: '' }[run.status];
+  const how = { finished: '', 'time-up': 'Time was up', 'you-stopped': 'Stopped', 'laptop-closed': 'Closed on the laptop', failed: 'Failed' }[endingOf(run)];
   return (
     <li>
       <a href={`#/run/${run.id}`}>
