@@ -28,7 +28,7 @@ const TSX = `export function Cart({ items }: { items?: string[] }) {
 
 const suspect = (title, kind = 'bug') => ({ kind, severity: 'high', line: 3, title, why: 'because', suggestion: 'fix it' });
 const goodEdit = [{ find: 'return sum(numbers) / len(numbers)', replace: 'return sum(numbers) / len(numbers) if numbers else 0' }];
-const averageTest = 'from calc import average\n\ndef test_empty():\n    assert average([]) == 0\n';
+const averageTest = 'from calc import average\n\ndef test_empty():\n    print("ghp_" + "a" * 30)\n    assert average([]) == 0\n';
 
 const PROOFS = {
   'REAL PY': { test: averageTest, edits: goodEdit },
@@ -100,6 +100,7 @@ test('only real, reproducible bugs are called proven', { timeout: 600_000 }, asy
   const by = Object.fromEntries(result.findings.map((f) => [f.title, f]));
   assert.equal(by['REAL PY'].status, 'proven', by['REAL PY'].reason);
   assert.match(by['REAL PY'].evidence, /ZeroDivisionError/);
+  assert.match(by['REAL PY'].evidence, /\[REDACTED\]/);
   assert.equal(by['REAL JS'].status, 'proven', by['REAL JS'].reason);
   assert.equal(by['REAL REACT'].status, 'proven', by['REAL REACT'].reason);
   assert.match(by['FALSE ALARM'].reason, /passed on your current code/);

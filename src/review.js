@@ -54,6 +54,8 @@ async function repeat(options, wantPass) {
   let last;
   for (let i = 0; i < REPEATS; i++) {
     last = await runTest(options);
+    // Test output can print passwords written in the code.
+    last.output = redact(last.output);
     if (last.passed !== wantPass) return { ok: false, ...last };
   }
   return { ok: true, ...last };
@@ -120,11 +122,11 @@ async function prove({ model, root, files, suspect, source, image, language, sig
 
 const RANK = { high: 0, medium: 1, low: 2 };
 
-export async function review({ root, model, maxProofs = 20, signal, onProgress = () => {}, log = () => {} }) {
+export async function review({ root, name = path.basename(root), model, maxProofs = 20, signal, onProgress = () => {}, log = () => {} }) {
   const files = listFiles(root);
   const targets = files.filter(isReviewable);
   const result = {
-    project: path.basename(root), model: model.name, startedAt: new Date().toISOString(),
+    project: name, model: model.name, startedAt: new Date().toISOString(),
     state: 'running', filesTotal: targets.length, filesRead: 0, findings: [], problems: [], usage: model.usage,
   };
   const save = () => { result.updatedAt = new Date().toISOString(); onProgress(result); };
