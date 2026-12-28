@@ -129,6 +129,9 @@ test('only real, reproducible bugs are called proven', { timeout: 600_000 }, asy
   assert.deepEqual(fs.readdirSync(root).sort(), ['.env', 'calc.py', 'last.mjs', 'package.json', 'src', 'tsconfig.json']);
   assert.ok(!seen.some((s) => s.includes('hunter2')), '.env must never reach the model');
   assert.ok(toHtml(result).includes('SWALLOWED &lt;ERROR&gt;'));
+  assert.ok(toHtml(result).includes('Proven bugs'));
+  const testsOnly = toHtml({ ...result, testsOnly: true, checksExamined: 3, findings: [] });
+  assert.ok(testsOnly.includes('examined 3 checks') && !testsOnly.includes('Proven bugs'));
 });
 
 test('a stopped run still gives a report', async () => {

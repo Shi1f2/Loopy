@@ -5,7 +5,7 @@ const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&
 const groupOf = (f) => (f.status === 'proven' && f.kind === 'workaround' ? 'fake-test' : f.status);
 
 const SECTIONS = [
-  ['fake-test', "Tests that can't fail", 'Loopy changed something that must make the test fail, and it still passed. No AI was used.'],
+  ['fake-test', "Tests that can't fail", 'Loopy changed something that must make the test fail, and it still passed.'],
   ['proven', 'Proven bugs', 'A test failed 3 times on your code and passed 3 times with the fix.'],
   ['opinion', 'Silly workarounds', "These look like shortcuts. They are an opinion, not proven."],
   ['unproven', 'Not proven', 'Suspected, but no proof. May be wrong.'],
@@ -25,9 +25,12 @@ ${fold('Suggested fix', fix(f.edits))}${fold(groupOf(f) === 'fake-test' ? 'The l
 </article>`;
 
 export function toHtml(result) {
+  const amount = result.testsOnly
+    ? `examined ${result.checksExamined ?? 0} checks in tests, did not look for bugs`
+    : `read ${result.filesRead} of ${result.filesTotal} files`;
   const sections = SECTIONS.map(([status, title, note]) => {
     const items = result.findings.filter((f) => groupOf(f) === status);
-    if (!items.length && status !== 'proven') return '';
+    if (!items.length && (status !== 'proven' || result.testsOnly)) return '';
     return `<section><h2>${title} (${items.length})</h2><p class="note">${note}</p>${items.map(card).join('') || '<p>None.</p>'}</section>`;
   }).join('');
   return `<!DOCTYPE html>
@@ -43,7 +46,7 @@ article.proven{border-color:light-dark(#c4322b,#f0716a)}
 summary{padding:.6rem 0;cursor:pointer}pre{overflow-x:auto;font-size:.8rem;margin:0}
 </style></head><body>
 <h1>${esc(result.project)}</h1>
-<p class="note">${esc(result.state)} · read ${result.filesRead} of ${result.filesTotal} files · ${esc(result.model)} · ${esc(result.updatedAt)}</p>
+<p class="note">${esc(result.state)} · ${amount} · ${esc(result.model)} · ${esc(result.updatedAt?.slice(0, 16).replace('T', ' '))} UTC</p>
 ${sections}
 ${result.problems.length ? `<section><h2>Problems during the run</h2><ul>${result.problems.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></section>` : ''}
 </body></html>`;

@@ -193,7 +193,7 @@ export async function review({ root, name = path.basename(root), model, testsOnl
   const targets = testsOnly ? [] : files.filter((file) => isTestFile(file) || isReviewable(file));
   const result = {
     project: name, model: model?.name ?? 'no AI, tests only', startedAt: new Date().toISOString(),
-    state: 'running', filesTotal: targets.length, filesRead: 0, findings: [], problems: [], usage: model?.usage,
+    state: 'running', filesTotal: targets.length, filesRead: 0, ...(testsOnly && { testsOnly }), findings: [], problems: [], usage: model?.usage,
   };
   const save = () => { result.updatedAt = new Date().toISOString(); onProgress(result); };
   save();
