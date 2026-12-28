@@ -55,7 +55,7 @@ export function codeOnly(text) {
 
 const numbered = (text) => text.split('\n').map((line, i) => `${i + 1}| ${line}`).join('\n');
 
-async function hunt(model, file, source, signal) {
+export async function hunt(model, file, source, signal) {
   const { suspects } = await model.ask({
     schemaName: 'suspects', schema: SUSPECTS, signal,
     system: `You review code. ${RULES}
@@ -104,6 +104,30 @@ export function matchClaims(findings, claims) {
   }));
 }
 
+/** One read misses bugs that another read of the same file finds, so files can be read several times.
+ * A bug on the same or the next line in another read counts as the same one. Within one read they stay apart. `seen` is how many reads noticed it. */
+export function mergeReads(reads) {
+  const merged = [];
+  for (const suspects of reads) {
+    const seenNow = new Set();
+    for (const s of suspects) {
+      const [same] = merged
+        .filter((m) => !seenNow.has(m) && m.kind === s.kind && m.file === s.file && Math.abs(m.line - s.line) <= 1)
+        .sort((a, b) => Math.abs(a.line - s.line) - Math.abs(b.line - s.line));
+      if (!same) {
+        const added = { ...s, seen: 1 };
+        merged.push(added);
+        seenNow.add(added);
+        continue;
+      }
+      same.seen++;
+      seenNow.add(same);
+      if (s.title !== same.title) same.why += `\nAlso described as: ${s.title}. ${s.why}`;
+    }
+  }
+  return merged;
+}
+
 export function applyEdits(source, edits) {
   if (!edits.length) throw new Error('no fix was given');
   let out = source;
@@ -129,6 +153,7 @@ async function prove({ model, root, files, suspect, source, image, language, ign
   const testFile = TEST_FILE[language];
   let feedback = '';
   let reason = 'no working proof was found';
+  let lastTry;
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
     const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'loopy-run-'));
     try {
@@ -142,6 +167,7 @@ ${EXAMPLE[language]}${HINTS[language]}
       });
 
       proof.test = codeOnly(proof.test);
+      lastTry = { test: proof.test, edits: proof.edits };
       let fixedSource;
       try {
         fixedSource = applyEdits(source, proof.edits);
@@ -172,23 +198,42 @@ ${EXAMPLE[language]}${HINTS[language]}
 "valid" is true only if the test calls the real project code, the input is realistic, and what it expects is clearly what the author intended. It is false if the test invents a requirement, mocks the thing it checks, or only checks for something that never existed.`,
             user: `Claim: ${suspect.title}\n${suspect.why}\n\nOriginal ${suspect.file}:\n${redact(source)}\n\nTest:\n${proof.test}\n\nFailure:\n${before.output.slice(-3000)}\n\nFix:\n${JSON.stringify(proof.edits)}`,
           });
-          if (!verdict.valid) return { status: 'unproven', reason: `second check said no: ${verdict.reason}` };
+          if (!verdict.valid) return { status: 'unproven', reason: `second check said no: ${verdict.reason}`, lastTry };
           return { status: 'proven', test: proof.test, edits: proof.edits, evidence: before.output.slice(-3000), explanation: proof.explanation };
         }
         reason = 'the test still failed after the fix, so it may be the test that is broken';
         before.output = after.output;
       }
+      lastTry.output = before.output.slice(-3000);
       feedback = `\n\nYour last try did not work: ${reason}\nTest:\n${proof.test}\nOutput:\n${before.output.slice(-3000)}`;
     } finally {
       fs.rmSync(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     }
   }
-  return { status: 'unproven', reason };
+  return { status: 'unproven', reason, lastTry };
+}
+
+async function inParallel(count, items, work) {
+  const left = [...items];
+  let broken = false;
+  const worker = async () => {
+    while (left.length && !broken) {
+      try {
+        await work(left.shift());
+      } catch (error) {
+        broken = true;
+        throw error;
+      }
+    }
+  };
+  // allSettled, so every worker has stopped before the result is final.
+  const failed = (await Promise.allSettled(Array.from({ length: count }, worker))).find((w) => w.status === 'rejected');
+  if (failed) throw failed.reason;
 }
 
 const RANK = { high: 0, medium: 1, low: 2 };
 
-export async function review({ root, name = path.basename(root), model, testsOnly = false, maxProofs = 20, signal, onProgress = () => {}, log = () => {} }) {
+export async function review({ root, name = path.basename(root), model, testsOnly = false, maxProofs = 20, passes = 1, signal, onProgress = () => {}, log = () => {} }) {
   const files = listFiles(root);
   const targets = testsOnly ? [] : files.filter((file) => isTestFile(file) || isReviewable(file));
   const result = {
@@ -214,12 +259,12 @@ export async function review({ root, name = path.basename(root), model, testsOnl
     }
     save();
 
-    for (const file of targets) {
+    const readOne = async (file) => {
       signal?.throwIfAborted();
       const source = fs.readFileSync(path.join(root, file), 'utf8');
       if (source.length > MAX_CHARS) {
         result.problems.push(`${file}: skipped, too long`);
-        continue;
+        return;
       }
       log(`reading ${file}`);
       try {
@@ -229,7 +274,11 @@ export async function review({ root, name = path.basename(root), model, testsOnl
           const claims = await huntTest(model, file, redact(source), related, signal);
           testClaims.push(...claims.map((c) => ({ ...c, related: related.map((f) => f.file) })));
         } else {
-          for (const s of await hunt(model, file, redact(source), signal)) {
+          const reads = await Promise.allSettled(Array.from({ length: passes }, () => hunt(model, file, redact(source), signal)));
+          const failed = reads.filter((r) => r.status === 'rejected').map((r) => r.reason);
+          if (failed.length === reads.length || failed.some((e) => e.fatal)) throw failed.find((e) => e.fatal) ?? failed[0];
+          if (failed.length) result.problems.push(`${file}: ${failed.length} of ${passes} reads failed: ${failed[0].message}`);
+          for (const s of mergeReads(reads.filter((r) => r.status === 'fulfilled').map((r) => r.value))) {
             result.findings.push({ ...s, status: s.kind === 'workaround' ? 'opinion' : 'waiting' });
           }
         }
@@ -239,13 +288,14 @@ export async function review({ root, name = path.basename(root), model, testsOnl
         result.problems.push(`${file}: ${error.message}`);
       }
       save();
-    }
+    };
+    await inParallel(model?.atOnce ?? 1, targets, readOne);
 
     result.findings.push(...matchClaims(testFindings, testClaims));
     save();
 
     const images = {};
-    const waiting = result.findings.filter((f) => f.status === 'waiting').sort((a, b) => RANK[a.severity] - RANK[b.severity]);
+    const waiting = result.findings.filter((f) => f.status === 'waiting').sort((a, b) => b.seen - a.seen || RANK[a.severity] - RANK[b.severity]);
     for (const finding of waiting.splice(maxProofs)) {
       Object.assign(finding, { status: 'unproven', reason: 'not tried: the limit for this run was reached' });
     }
@@ -266,12 +316,7 @@ export async function review({ root, name = path.basename(root), model, testsOnl
       log(`${finding.status}: ${finding.file}:${finding.line} ${finding.title}${finding.reason ? ` (${finding.reason})` : ''}`);
       save();
     };
-    const worker = async () => {
-      while (waiting.length) await proveOne(waiting.shift());
-    };
-    // allSettled, so every worker has stopped before the result is final.
-    const failed = (await Promise.allSettled(Array.from({ length: AT_ONCE }, worker))).find((w) => w.status === 'rejected');
-    if (failed) throw failed.reason;
+    await inParallel(AT_ONCE, waiting, proveOne);
     result.state = 'finished';
   } catch (error) {
     result.state = signal?.aborted ? 'stopped' : 'failed';

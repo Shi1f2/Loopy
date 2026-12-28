@@ -9,7 +9,7 @@ import { after, before, test } from 'node:test';
 import { createModel, parseJson } from '../src/model.js';
 import { listFiles, redact } from '../src/project.js';
 import { toHtml } from '../src/report.js';
-import { applyEdits, codeOnly, review } from '../src/review.js';
+import { applyEdits, codeOnly, mergeReads, review } from '../src/review.js';
 
 const PY = `def average(numbers):
     """Return the mean, or 0 for an empty list."""
@@ -143,6 +143,11 @@ test('a stopped run still gives a report', async () => {
 });
 
 test('helpers', () => {
+  const s = (line, title, kind = 'bug') => ({ kind, line, title, why: title, file: 'a.js' });
+  const merged = mergeReads([[s(5, 'one'), s(20, 'two')], [s(6, 'uno'), s(5, 'style', 'workaround')], []]);
+  assert.deepEqual(merged.map((m) => [m.kind, m.line, m.seen]), [['bug', 5, 2], ['bug', 20, 1], ['workaround', 5, 1]]);
+  assert.match(merged[0].why, /Also described as: uno/);
+  assert.equal(mergeReads([[s(5, 'one'), s(5, 'other bug')]]).length, 2, 'one read never merges with itself');
   assert.equal(codeOnly('Hi:\n```ts\nlet a;\n```\nBye'), 'let a;\n');
   assert.equal(codeOnly('let a = `b`;'), 'let a = `b`;');
   assert.throws(() => applyEdits('a a', [{ find: 'a', replace: 'b' }]), /exactly once/);

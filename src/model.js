@@ -68,7 +68,7 @@ export function createModel({ url, name, key, timeoutMs = 20 * 60_000, maxTokens
     throw lastError;
   }
 
-  return { ask, usage, name };
+  return { ask, usage, name, atOnce };
 }
 
 async function readStream(body) {
