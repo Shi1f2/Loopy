@@ -143,7 +143,7 @@ function PastRun({ run, name, now }: { run: Run; name: string; now: number }) {
     <li>
       <a href={`#/run/${run.id}`}>
         <span className="past-name">{name}</span>
-        <span className={proven ? 'proven-count' : 'soft'}>{proven ? `${proven} proven` : run.findings.length ? '0 proven' : 'Nothing found'}</span>
+        <span className={proven ? 'proven-count' : 'soft'}>{proven ? `${proven} proven` : run.findings.length ? '0 proven' : run.status === 'failed' ? 'No results' : 'Nothing found'}</span>
         <span className="soft past-when">{ago(run.finished_at ?? run.requested_at, now)}{how && ` · ${how}`}</span>
       </a>
     </li>

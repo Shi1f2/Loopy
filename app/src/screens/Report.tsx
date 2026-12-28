@@ -70,12 +70,12 @@ function Item({ finding: f }: { finding: Finding }) {
     <details className={`finding ${f.status}`}>
       <summary>
         <span className="title">{f.title}</span>
-        <span className="soft">{{ high: 'Serious', medium: 'Medium', low: 'Small' }[f.severity]} · {f.file.split('/').at(-1)}{f.line !== null && `, line ${f.line}`}</span>
+        <span className="soft">{{ high: 'Serious', medium: 'Medium', low: 'Small' }[f.severity]} {f.line !== null && `· line ${f.line} `}· {f.file.split('/').at(-1)}</span>
       </summary>
       <div className="body">
         <p>{f.why}</p>
         <Code label="File" text={f.line === null ? f.file : `${f.file}:${f.line}`} />
-        {f.reason && <><h3>Why there is no proof</h3><p>{f.reason}</p></>}
+        {f.reason && <><h3>Why there is no proof</h3><p className="reason">{f.reason}</p></>}
         {f.status !== 'proven' && f.suggestion && <><h3>Idea</h3><p>{f.suggestion}</p></>}
         {f.edits && f.edits.length > 0 && (
           <>

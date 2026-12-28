@@ -75,12 +75,13 @@ a { color: inherit; }
 .track path { fill: none; stroke-width: 18; }
 .lane { stroke: var(--lane); }
 .lap { stroke: var(--lap); transition: stroke-dasharray .5s ease; }
-.runner { fill: var(--dot); }
+.runner { fill: var(--dot); stroke: var(--lap); stroke-width: 8; }
 .infield { position: absolute; inset: 14% 13%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; line-height: 1.25; }
 .infield strong { font: 800 clamp(2rem, 11vw, 3.25rem)/1.05 var(--display); letter-spacing: -.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .infield-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .hero-note { text-align: center; text-wrap: balance; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.hero-actions .button { padding-inline: .5rem; }
 .hero-actions > .button { flex: 1; }
 .ask { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: .75rem; }
 .ask p { flex: 1 1 100%; text-align: center; font-weight: 600; }
@@ -104,8 +105,8 @@ legend { padding: 0 0 .3rem; font-weight: 600; }
 summary { cursor: pointer; list-style: none; touch-action: manipulation; }
 summary::-webkit-details-marker { display: none; }
 .another > summary, .fold > summary, .folded > summary { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 2.75rem; font-weight: 600; }
-.another > summary::after, .fold > summary::after, .folded > summary::after { content: '+'; font: 500 1.5rem/1 var(--display); }
-[open] > summary::after { content: '\2212' !important; }
+summary::after { content: '+'; font: 500 1.5rem/1 var(--display); }
+[open] > summary::after { content: '\2212'; }
 .another { border-top: 1px solid var(--line); padding: .25rem 0; }
 
 .past { margin-top: 1.5rem; }
@@ -129,10 +130,12 @@ summary::-webkit-details-marker { display: none; }
 .folded > .finding + .finding { margin-top: .75rem; }
 
 .finding { min-width: 0; border-radius: 1rem; background: var(--card); border: 1px solid var(--line); }
-.finding > summary { display: grid; gap: .2rem; padding: .85rem 1rem; border-radius: 1rem; }
+.finding > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .2rem 1rem; align-items: center; padding: .85rem 1rem; border-radius: 1rem; }
 .finding .title { font-weight: 650; line-height: 1.35; }
 .finding.proven .title { font-size: 1.0625rem; }
-.finding.proven > summary .soft::first-line { color: var(--soft); }
+.finding > summary .soft { grid-row: 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.finding > summary::after { grid-area: 1 / 2 / 3; }
+.reason::first-letter { text-transform: uppercase; }
 .body { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; padding: 0 1rem 1rem; }
 .body h3 { margin-top: .5rem; margin-bottom: -.5rem; }
 .fold { border-top: 1px solid var(--line); padding-top: .25rem; margin-bottom: -.5rem; }

@@ -53,7 +53,7 @@ export function Track({ part, runner, children }: { part: number; runner?: boole
       <svg viewBox="0 0 340 176" aria-hidden="true">
         <path className="lane" d={path} />
         {part > 0 && <path className="lap" d={path} pathLength={1} strokeDasharray={`${part} 2`} />}
-        {runner && <circle className="runner" cx={x} cy={y} r="5" />}
+        {runner && <circle className="runner" cx={x} cy={y} r="9" />}
       </svg>
       <div className="infield">{children}</div>
     </div>
@@ -94,7 +94,7 @@ export function ActiveRun({ run, name, worker, busyWith, loopy, backend, link }:
       </Track>
       <p className="hero-note" role="status">{note}</p>
       <div className="hero-actions">
-        {link && <a className="button" href={`#/run/${run.id}`}>{run.findings.length ? `See ${plural(run.findings.length, 'finding')}` : 'Open'}</a>}
+        {link && <a className="button" href={`#/run/${run.id}`}>{run.findings.length ? plural(run.findings.length, 'finding') : 'Open'}</a>}
         {!run.stop_requested && <StopButton run={run} loopy={loopy} backend={backend} />}
       </div>
     </section>
