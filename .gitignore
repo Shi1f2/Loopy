@@ -3,3 +3,4 @@ reports/
 .env*
 loopy.config.json
 dist/
+supabase/.temp/
