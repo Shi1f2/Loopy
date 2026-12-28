@@ -11,13 +11,18 @@ export const TEST_FILE = { python: 'test_loopy_proof.py', node: 'loopy_proof.tes
 const TEST_COMMAND = {
   python: ['python', '-m', 'pytest', '-q', '-c', '/dev/null', '--rootdir=/work', '-p', 'no:cacheprovider', TEST_FILE.python],
   // tsx runs TypeScript and React files directly and understands "@/..." imports.
-  node: ['/opt/tsx/node_modules/.bin/tsx', '--test', TEST_FILE.node],
+  node: ['/opt/tsx/node_modules/.bin/tsx', '--test', '--test-force-exit', TEST_FILE.node],
 };
+
+// A pretend browser page, so tests can use window, document and React screens.
+const DOM_SETUP = "import{GlobalRegistrator}from'@happy-dom/global-registrator';GlobalRegistrator.register({url:'http://localhost/'});globalThis.IS_REACT_ACT_ENVIRONMENT=true;";
 
 const TSCONFIG = 'tsconfig.loopy.json';
 
 export function addTest(dir, language, test) {
-  fs.writeFileSync(path.join(dir, TEST_FILE[language]), test);
+  // Kept on the test's first line, so line numbers in errors still match.
+  const setup = language === 'node' ? "import '/opt/dom/setup.mjs'; " : '';
+  fs.writeFileSync(path.join(dir, TEST_FILE[language]), setup + test);
   if (language !== 'node') return;
   // Next.js projects leave React syntax unconverted, so convert it here.
   const base = fs.existsSync(path.join(dir, 'tsconfig.json')) ? { extends: './tsconfig.json' } : {};
@@ -51,6 +56,8 @@ function dockerfile(language, has) {
   return ['FROM node:24-slim', 'RUN npm install --prefix /opt/tsx --no-audit --no-fund tsx@4',
     ...(has('package.json') ? [`COPY package.json ${has('package-lock.json') ? 'package-lock.json ' : ''}/`,
       `RUN cd / && npm ${has('package-lock.json') ? 'ci' : 'install'} --ignore-scripts --no-audit --no-fund`] : []),
+    'RUN npm install --prefix /opt/dom --no-audit --no-fund @happy-dom/global-registrator@20',
+    `RUN echo "${DOM_SETUP}" > /opt/dom/setup.mjs`,
     'WORKDIR /work'].join('\n');
 }
 
