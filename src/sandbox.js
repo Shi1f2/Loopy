@@ -82,18 +82,26 @@ export async function buildImage(root, language, signal) {
   }
 }
 
-export async function runTest({ image, dir, language, timeoutMs = 60_000, signal }) {
+/** Runs one command in a fresh box. `mounts` puts extra files over the project, as [from, to] pairs. */
+export async function runInBox({ image, dir, command, mounts = [], timeoutMs = 60_000, signal }) {
   const name = `loopy-${randomUUID()}`;
   const user = process.getuid ? ['--user', `${process.getuid()}:${process.getgid()}`] : [];
   const result = await run('docker', [
     'run', '--rm', '--name', name, '--network', 'none', '--memory', '1g', '--cpus', '1',
     '--pids-limit', '256', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', ...user,
     '-e', 'PYTHONDONTWRITEBYTECODE=1', '-e', 'HOME=/tmp', '-e', `TSX_TSCONFIG_PATH=/work/${TSCONFIG}`,
-    '--mount', `type=bind,source=${dir},target=/work`, image, ...TEST_COMMAND[language],
+    '--mount', `type=bind,source=${dir},target=/work`,
+    ...mounts.flatMap(([from, to, mode = 'readonly']) => ['--mount', `type=bind,source=${from},target=${to}${mode ? `,${mode}` : ''}`]),
+    image, ...command,
   ], { timeoutMs, signal, onTimeout: () => spawn('docker', ['kill', name], { stdio: 'ignore', windowsHide: true }) });
   // 125-127 mean Docker itself failed, which says nothing about the code under test.
   if (!result.timedOut && !signal?.aborted && [125, 126, 127].includes(result.code)) {
     throw new Error(`test box failed to start: ${result.output.slice(-500)}`);
   }
-  return { passed: result.code === 0, timedOut: result.timedOut, output: result.output };
+  return { passed: result.code === 0, code: result.code, timedOut: result.timedOut, output: result.output };
+}
+
+export function runTest({ language, ignoreConftest = false, ...options }) {
+  const command = [...TEST_COMMAND[language], ...(ignoreConftest && language === 'python' ? ['--noconftest'] : [])];
+  return runInBox({ ...options, command });
 }

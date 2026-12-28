@@ -2,6 +2,8 @@
 export type RunStatus = 'queued' | 'running' | 'finished' | 'stopped' | 'failed';
 export type FindingStatus = 'waiting' | 'proven' | 'opinion' | 'unproven';
 
+export type FindingKind = 'bug' | 'workaround';
+
 export interface Worker { id: string; name: string; last_seen: string }
 export interface Project { id: string; worker_id: string; name: string; available: boolean }
 export interface Run {
@@ -16,7 +18,7 @@ export interface Run {
   requested_at: string;
   started_at: string | null;
   finished_at: string | null;
-  findings: { status: FindingStatus }[];
+  findings: { status: FindingStatus; kind: FindingKind }[];
 }
 export interface Edit { find: string; replace: string }
 export interface Finding {
@@ -24,6 +26,7 @@ export interface Finding {
   run_id: string;
   position: number;
   status: FindingStatus;
+  kind: FindingKind;
   severity: 'high' | 'medium' | 'low';
   file: string;
   line: number | null;

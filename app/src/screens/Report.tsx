@@ -1,12 +1,13 @@
 import { useEffect } from 'react';
-import type { Backend, Finding, FindingStatus, Run } from '../data/types.ts';
-import { diffLines, duration, endingOf, isActive, plural, sortFindings } from '../logic.ts';
+import type { Backend, Finding, Run } from '../data/types.ts';
+import { diffLines, duration, endingOf, type Group, groupOf, isActive, plural, sortFindings } from '../logic.ts';
 import { ActiveRun, NotLoaded, TopBar } from '../ui.tsx';
 import type { Loopy } from '../useLoopy.ts';
 
-const SECTIONS: { status: FindingStatus; title: string; note: string; closed?: boolean }[] = [
+const SECTIONS: { status: Group; title: string; note: string; closed?: boolean }[] = [
+  { status: 'fake-test', title: "Tests that can't fail", note: 'Loopy changed something that must make the test fail, and it still passed.' },
   { status: 'proven', title: 'Proven bugs', note: 'A test failed on your code and passed with the fix.' },
-  { status: 'opinion', title: 'Workarounds', note: "This code works but looks like a shortcut. It is the AI's opinion, not proven." },
+  { status: 'opinion', title: 'Workarounds', note: 'These look like shortcuts. They are an opinion, not proven.' },
   { status: 'unproven', title: 'Not proven', note: 'The AI suspected these but has no proof. They may be wrong.', closed: true },
   { status: 'waiting', title: 'Not tested yet', note: 'The run has not got to these yet.' },
 ];
@@ -21,7 +22,7 @@ export function Report({ backend, loopy }: { backend: Backend; loopy: Loopy }) {
   if (!open) return <main className="page narrow"><TopBar title={name} /><NotLoaded loopy={loopy} /></main>;
   if (!run) return <main className="page narrow"><TopBar title={name} /><p className="empty">This run is not there any more.</p></main>;
 
-  const by = (status: FindingStatus) => sortFindings(open.findings.filter((f) => f.status === status));
+  const by = (group: Group) => sortFindings(open.findings.filter((f) => groupOf(f) === group));
   const problems = run.problems.length > 0 && (
     <section className="group">
       <h2>Problems during the run</h2>
@@ -34,7 +35,7 @@ export function Report({ backend, loopy }: { backend: Backend; loopy: Loopy }) {
       <TopBar title={name} />
       {isActive(run)
         ? <ActiveRun run={run} name={name} worker={home?.workers.find((w) => w.id === project?.worker_id)} loopy={loopy} backend={backend} />
-        : <Outcome run={run} proven={by('proven').length} />}
+        : <Outcome run={run} proven={by('proven').length} fakes={by('fake-test').length} />}
       {run.status === 'failed' && problems}
       {SECTIONS.map(({ status, title, note, closed }) => {
         const items = by(status);
@@ -49,7 +50,7 @@ export function Report({ backend, loopy }: { backend: Backend; loopy: Loopy }) {
   );
 }
 
-function Outcome({ run, proven }: { run: Run; proven: number }) {
+function Outcome({ run, proven, fakes }: { run: Run; proven: number; fakes: number }) {
   const ended = {
     failed: 'The run broke off early',
     'you-stopped': 'You stopped it',
@@ -61,7 +62,7 @@ function Outcome({ run, proven }: { run: Run; proven: number }) {
   const day = new Date(run.finished_at ?? run.requested_at).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   return (
     <div className="outcome">
-      <p className="headline">{proven ? plural(proven, 'proven bug') : run.status === 'failed' ? 'No results' : 'No proven bugs'}</p>
+      <p className="headline">{proven ? plural(proven, 'proven bug') : fakes ? plural(fakes, 'fake test') : run.status === 'failed' ? 'No results' : 'No proven bugs'}</p>
       <p className="soft">{ended}, {day}.{took > 0 && ` Ran for ${duration(took)}.`}{run.files_total > 0 && ` Read ${run.files_read} of ${run.files_total} files.`}</p>
     </div>
   );

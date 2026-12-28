@@ -11,15 +11,19 @@ const { values, positionals } = parseArgs({
     out: { type: 'string', default: 'reports' },
     minutes: { type: 'string', default: '60' },
     'max-proofs': { type: 'string', default: '20' },
+    'tests-only': { type: 'boolean', default: false },
   },
 });
 const { LOOPY_MODEL_URL: url, LOOPY_MODEL: name, LOOPY_MODEL_KEY: key, LOOPY_HUNT_EFFORT, LOOPY_PROVE_EFFORT, LOOPY_MAX_TOKENS, LOOPY_AT_ONCE } = process.env;
 const minutes = Number(values.minutes);
 const maxProofs = Number(values['max-proofs']);
 
-if (!positionals[0] || !url || !name || !(minutes > 0) || !(maxProofs >= 0)) {
-  console.error(`Usage: node src/cli.js <project folder> [--minutes 60] [--max-proofs 20] [--out reports]
-Set LOOPY_MODEL_URL (e.g. http://localhost:8080/v1) and LOOPY_MODEL first. LOOPY_MODEL_KEY is optional.
+const testsOnly = values['tests-only'];
+
+if (!positionals[0] || (!testsOnly && (!url || !name)) || !(minutes > 0) || !(maxProofs >= 0)) {
+  console.error(`Usage: node src/cli.js <project folder> [--minutes 60] [--max-proofs 20] [--out reports] [--tests-only]
+--tests-only looks for tests that can't fail and needs no AI model. Otherwise,
+set LOOPY_MODEL_URL (e.g. http://localhost:8080/v1) and LOOPY_MODEL first. LOOPY_MODEL_KEY is optional.
 For a small local model, LOOPY_HUNT_EFFORT=none and LOOPY_PROVE_EFFORT=none skip long thinking while reading and proving, and LOOPY_MAX_TOKENS caps each answer.
 LOOPY_AT_ONCE is how many questions the model server can answer at the same time (normally 1).`);
   process.exit(2);
@@ -35,7 +39,7 @@ const out = path.resolve(values.out, `${path.basename(root)}-${new Date().toISOS
 fs.mkdirSync(out, { recursive: true });
 
 const result = await review({
-  root, maxProofs, signal: stop.signal, model: createModel({
+  root, maxProofs, testsOnly, signal: stop.signal, model: testsOnly ? undefined : createModel({
     url, name, key, effort: { suspects: LOOPY_HUNT_EFFORT, proof: LOOPY_PROVE_EFFORT }, atOnce: Number(LOOPY_AT_ONCE ?? 1),
     ...(LOOPY_MAX_TOKENS && { maxTokens: Number(LOOPY_MAX_TOKENS) }),
   }), log: console.log,
@@ -46,5 +50,5 @@ const result = await review({
   },
 });
 clearTimeout(timer);
-console.log(`${result.state}: ${result.findings.filter((f) => f.status === 'proven').length} proven. Report: ${path.join(out, 'report.html')}`);
+console.log(`${result.state}: ${result.findings.filter((f) => f.status === 'proven' && f.kind === 'bug').length} proven bugs, ${result.findings.filter((f) => f.status === 'proven' && f.kind === 'workaround').length} fake tests. Report: ${path.join(out, 'report.html')}`);
 process.exitCode = result.state === 'failed' ? 1 : 0;

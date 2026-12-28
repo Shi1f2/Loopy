@@ -1,9 +1,13 @@
 // Turns a result into one self-contained web page that reads well on a phone.
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+// A proven workaround is always a test that Loopy showed can't fail.
+const groupOf = (f) => (f.status === 'proven' && f.kind === 'workaround' ? 'fake-test' : f.status);
+
 const SECTIONS = [
+  ['fake-test', "Tests that can't fail", 'Loopy changed something that must make the test fail, and it still passed. No AI was used.'],
   ['proven', 'Proven bugs', 'A test failed 3 times on your code and passed 3 times with the fix.'],
-  ['opinion', 'Silly workarounds', "The code works, so these can't be proven. They are the AI's opinion."],
+  ['opinion', 'Silly workarounds', "These look like shortcuts. They are an opinion, not proven."],
   ['unproven', 'Not proven', 'Suspected, but no proof. May be wrong.'],
   ['waiting', 'Still to check', 'The run has not got to these yet.'],
 ];
@@ -13,16 +17,16 @@ const fix = (edits) => edits?.map((e) => `${e.find.replace(/^/gm, '- ')}\n${e.re
 
 const card = (f) => `<article class="${esc(f.status)}">
 <h3>${esc(f.title)}</h3>
-<p class="where">${esc(f.file)}, line ${esc(f.line)} · ${esc(f.severity)}</p>
+<p class="where">${esc(f.file)}${f.line ? `, line ${esc(f.line)}` : ''} · ${esc(f.severity)}</p>
 <p>${esc(f.why)}</p>
 ${f.reason ? `<p><b>Why not proven:</b> ${esc(f.reason)}</p>` : ''}
-${f.status !== 'proven' && f.suggestion ? `<p><b>Idea:</b> ${esc(f.suggestion)}</p>` : ''}
-${fold('Suggested fix', fix(f.edits))}${fold('The test', f.test)}${fold('What happened when it ran', f.evidence)}
+${!f.edits && f.suggestion ? `<p><b>Idea:</b> ${esc(f.suggestion)}</p>` : ''}
+${fold('Suggested fix', fix(f.edits))}${fold(groupOf(f) === 'fake-test' ? 'The line' : 'The test', f.test)}${fold('What happened when it ran', f.evidence)}
 </article>`;
 
 export function toHtml(result) {
   const sections = SECTIONS.map(([status, title, note]) => {
-    const items = result.findings.filter((f) => f.status === status);
+    const items = result.findings.filter((f) => groupOf(f) === status);
     if (!items.length && status !== 'proven') return '';
     return `<section><h2>${title} (${items.length})</h2><p class="note">${note}</p>${items.map(card).join('') || '<p>None.</p>'}</section>`;
   }).join('');

@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import type { Backend, Home as HomeData, Project, Run } from '../data/types.ts';
-import { ago, count, duration, endingOf, isActive, laptopState, newestFirst } from '../logic.ts';
+import { ago, count, duration, endingOf, isActive, laptopState, newestFirst, plural } from '../logic.ts';
 import { type PushState, pushState } from '../push.ts';
 import { ActiveRun, Logo, NotLoaded, Track, useAction } from '../ui.tsx';
 import type { Loopy } from '../useLoopy.ts';
@@ -138,12 +138,13 @@ function PushNudge() {
 
 function PastRun({ run, name, now }: { run: Run; name: string; now: number }) {
   const proven = count(run, 'proven');
+  const fakes = count(run, 'fake-test');
   const how = { finished: '', 'time-up': 'Time was up', 'you-stopped': 'Stopped', 'laptop-closed': 'Closed on the laptop', failed: 'Failed' }[endingOf(run)];
   return (
     <li>
       <a href={`#/run/${run.id}`}>
         <span className="past-name">{name}</span>
-        <span className={proven ? 'proven-count' : 'soft'}>{proven ? `${proven} proven` : run.findings.length ? '0 proven' : run.status === 'failed' ? 'No results' : 'Nothing found'}</span>
+        <span className={proven || fakes ? 'proven-count' : 'soft'}>{proven ? `${proven} proven` : fakes ? plural(fakes, 'fake test') : run.findings.length ? '0 proven' : run.status === 'failed' ? 'No results' : 'Nothing found'}</span>
         <span className="soft past-when">{ago(run.finished_at ?? run.requested_at, now)}{how && ` · ${how}`}</span>
       </a>
     </li>

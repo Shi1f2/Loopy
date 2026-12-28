@@ -2,8 +2,8 @@ import { createClient } from '@supabase/supabase-js';
 import type { Backend, Edit, Finding, Home, Run } from './types.ts';
 import { UserError } from './types.ts';
 
-const RUN = 'id, project_id, status, stop_requested, minutes, files_total, files_read, problems, requested_at, started_at, finished_at, findings(status)';
-const FINDING = 'id, run_id, position, status, severity, file, line, title, why, suggestion, reason, explanation, test, edits, evidence';
+const RUN = 'id, project_id, status, stop_requested, minutes, files_total, files_read, problems, requested_at, started_at, finished_at, findings(status, kind)';
+const FINDING = 'id, run_id, position, status, kind, severity, file, line, title, why, suggestion, reason, explanation, test, edits, evidence';
 const HISTORY = 50;
 
 interface Failure { message: string; code?: string; status?: number }

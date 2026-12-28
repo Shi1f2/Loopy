@@ -55,7 +55,8 @@ test('a run that skipped files still moves on to testing', () => {
   assert.equal(stepOf(run()), 'reading');
   assert.equal(stepOf(run({ files_total: 0, files_read: 0 })), 'reading');
   assert.equal(stepOf(run({ files_read: 10 })), 'testing');
-  assert.equal(stepOf(run({ files_read: 9, findings: [{ status: 'waiting' }, { status: 'proven' }] })), 'testing');
+  assert.equal(stepOf(run({ files_read: 0, findings: [{ status: 'proven', kind: 'workaround' }] })), 'reading', 'fake tests are found before reading starts');
+  assert.equal(stepOf(run({ files_read: 9, findings: [{ status: 'waiting', kind: 'bug' }, { status: 'proven', kind: 'bug' }] })), 'testing');
   assert.equal(stepOf(run({ findings: [{ status: 'waiting' }, { status: 'opinion' }] })), 'reading');
 });
 

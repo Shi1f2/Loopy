@@ -6,7 +6,7 @@
   "engines": { "node": ">=24.2" },
   "scripts": {
     "loopy": "node src/cli.js",
-    "test": "node --test test/loopy.test.js",
+    "test": "node --test test/loopy.test.js test/testcheck.test.js",
     "worker": "node worker/index.js",
     "worker:login": "node worker/login.js",
     "test:worker": "node --test \"worker/test/*.test.js\""

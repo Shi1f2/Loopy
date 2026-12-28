@@ -15,8 +15,10 @@ const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 export function toMessage({ runId, project, status, findings = [] }) {
   const number = (wanted) => findings.filter((f) => f.status === wanted).length;
+  const fakes = findings.filter((f) => f.status === 'proven' && f.kind === 'workaround').length;
   const counts = [
-    count(number('proven'), 'proven bug', 'proven bugs'),
+    count(number('proven') - fakes, 'proven bug', 'proven bugs'),
+    ...(fakes ? [count(fakes, "test that can't fail", "tests that can't fail")] : []),
     `${number('unproven')} not proven`,
     count(number('opinion'), 'workaround', 'workarounds'),
   ].join(', ');

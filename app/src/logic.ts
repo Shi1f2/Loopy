@@ -1,4 +1,4 @@
-import type { Edit, Finding, FindingStatus, Run, Worker } from './data/types.ts';
+import type { Edit, Finding, FindingKind, FindingStatus, Run, Worker } from './data/types.ts';
 
 const MINUTE = 60_000;
 export const OFFLINE_AFTER = MINUTE;
@@ -37,7 +37,11 @@ export function merge<T extends { id: string }>(rows: T[], changed: T[] = []): T
   return [...byId.values()];
 }
 
-export const count = (run: Run, status: FindingStatus) => run.findings.filter((f) => f.status === status).length;
+export type Group = FindingStatus | 'fake-test';
+/** A proven workaround is always a test that Loopy showed can't fail. */
+export const groupOf = (f: { status: FindingStatus; kind: FindingKind }): Group => (f.status === 'proven' && f.kind === 'workaround' ? 'fake-test' : f.status);
+
+export const count = (run: Run, group: Group) => run.findings.filter((f) => groupOf(f) === group).length;
 
 export type Step = 'queued' | 'reading' | 'testing' | 'done';
 /** The engine reads every file first, then tests. Skipped files are never counted as read. */

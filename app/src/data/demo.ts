@@ -10,7 +10,7 @@ const blank = { suggestion: null, reason: null, explanation: null, test: null, e
 
 const PLAN: Plan[] = [
   {
-    ...blank, status: 'proven', severity: 'high', file: 'src/cart/total.ts', line: 41,
+    ...blank, kind: 'bug', status: 'proven', severity: 'high', file: 'src/cart/total.ts', line: 41,
     title: 'Two discount codes can make the total negative',
     why: 'Each code is taken off the full price, one after the other, and nothing stops at zero. With a 60% code and a 50% code on a 20.00 cart, the total is -2.00 and the shop owes the customer money.',
     explanation: 'The total now stops at zero.',
@@ -22,13 +22,13 @@ const PLAN: Plan[] = [
     evidence: "✖ the total never goes below zero (1.9ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n  -200 !== 0\n\n      at TestContext.<anonymous> (file:///work/loopy.test.tsx:8:10)\n\nℹ tests 1\nℹ pass 0\nℹ fail 1\n",
   },
   {
-    ...blank, status: 'opinion', severity: 'medium', file: 'src/checkout/pay.ts', line: 88,
+    ...blank, kind: 'workaround', status: 'opinion', severity: 'medium', file: 'src/checkout/pay.ts', line: 88,
     title: 'Waits 3 seconds and hopes the payment went through',
     why: 'The code sleeps for 3 seconds and then shows "Paid". On a slow day the payment may still be waiting, or may have failed.',
     suggestion: 'Ask the payment service for the result, and show "Paid" only when it says so.',
   },
   {
-    ...blank, status: 'proven', severity: 'medium', file: 'src/features/account/orders/history/components/OrderHistoryDateRangeFilterDropdown.tsx', line: 112,
+    ...blank, kind: 'bug', status: 'proven', severity: 'medium', file: 'src/features/account/orders/history/components/OrderHistoryDateRangeFilterDropdown.tsx', line: 112,
     title: 'Orders made on the last day of the month are missing',
     why: 'The end date is set to midnight at the start of the last day, so an order made at 14:00 on 31 March does not show up under March.',
     explanation: 'The range now ends just before the next month starts.',
@@ -40,20 +40,20 @@ const PLAN: Plan[] = [
     evidence: '✖ includes the last afternoon of the month (2.4ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n  + actual - expected\n\n  + []\n  - [ { date: 2026-03-31T14:00:00.000Z, id: 1 } ]\n\nℹ tests 1\nℹ fail 1\n',
   },
   {
-    ...blank, status: 'unproven', severity: 'low', file: 'src/search/index.ts', line: 23,
+    ...blank, kind: 'bug', status: 'unproven', severity: 'low', file: 'src/search/index.ts', line: 23,
     title: 'Searching for "+" may crash the page',
     why: 'The search text goes straight into a pattern, where some characters have a special meaning.',
     suggestion: 'Escape the search text first.',
     reason: 'the test passed on your current code, so the bug did not show up',
   },
   {
-    ...blank, status: 'opinion', severity: 'low', file: 'src/lib/api.ts', line: 17,
+    ...blank, kind: 'workaround', status: 'opinion', severity: 'low', file: 'src/lib/api.ts', line: 17,
     title: 'Errors are caught and thrown away',
     why: 'If loading products fails, the empty catch hides it and the shop just looks empty.',
     suggestion: 'Show a message, and write the error to the log.',
   },
   {
-    ...blank, status: 'proven', severity: 'high', file: 'src/stock/reserve.ts', line: 9,
+    ...blank, kind: 'bug', status: 'proven', severity: 'high', file: 'src/stock/reserve.ts', line: 9,
     title: 'You can order more than there is in stock',
     why: 'The check looks at each cart line by itself. Two lines of 3 mugs both pass when only 4 are left.',
     explanation: 'Lines for the same product are now added up before the check.',
@@ -65,7 +65,7 @@ const PLAN: Plan[] = [
     evidence: '✖ adds up lines for the same product (1.2ms)\n  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n  true !== false\n\nℹ tests 1\nℹ fail 1\n',
   },
   {
-    ...blank, status: 'unproven', severity: 'medium', file: 'src/auth/session.ts', line: 54,
+    ...blank, kind: 'bug', status: 'unproven', severity: 'medium', file: 'src/auth/session.ts', line: 54,
     title: 'You may be signed out while still using the shop',
     why: 'The sign-in time is set once and does not seem to be extended.',
     reason: 'second check said no: the test expects something the author may not have wanted',
@@ -121,7 +121,7 @@ export function createDemo(): Backend {
     plans.set(runId(5), PLAN.slice(4));
   }
 
-  const withFindings = (run: Run): Run => ({ ...run, findings: findings.filter((f) => f.run_id === run.id).map(({ status }) => ({ status })) });
+  const withFindings = (run: Run): Run => ({ ...run, findings: findings.filter((f) => f.run_id === run.id).map(({ status, kind }) => ({ status, kind })) });
   const listeners = new Set<(changes: Changes) => void>();
   const tell = (run?: Run, changed: Finding[] = []) => {
     for (const listener of listeners) {

@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { copyProject, isReviewable, LANGUAGES, listFiles, redact } from './project.js';
 import { addTest, buildImage, runTest, TEST_FILE } from './sandbox.js';
+import { checkTests } from './testcheck.js';
 
 const REPEATS = 3;
 const ATTEMPTS = 3;
@@ -87,7 +88,7 @@ async function repeat(options, wantPass) {
   return { ok: true, ...last };
 }
 
-async function prove({ model, root, files, suspect, source, image, language, signal }) {
+async function prove({ model, root, files, suspect, source, image, language, ignoreConftest, signal }) {
   const testFile = TEST_FILE[language];
   let feedback = '';
   let reason = 'no working proof was found';
@@ -120,12 +121,12 @@ ${EXAMPLE[language]}${HINTS[language]}
       }
       fs.writeFileSync(path.join(fixed, suspect.file), fixedSource);
 
-      const before = await repeat({ image, dir: original, language, signal }, false);
+      const before = await repeat({ image, dir: original, language, ignoreConftest, signal }, false);
       signal?.throwIfAborted();
       if (!before.ok) {
         reason = 'the test passed on your current code, so the bug did not show up';
       } else {
-        const after = await repeat({ image, dir: fixed, language, signal }, true);
+        const after = await repeat({ image, dir: fixed, language, ignoreConftest, signal }, true);
         signal?.throwIfAborted();
         if (after.ok) {
           const verdict = await model.ask({
@@ -150,16 +151,29 @@ ${EXAMPLE[language]}${HINTS[language]}
 
 const RANK = { high: 0, medium: 1, low: 2 };
 
-export async function review({ root, name = path.basename(root), model, maxProofs = 20, signal, onProgress = () => {}, log = () => {} }) {
+export async function review({ root, name = path.basename(root), model, testsOnly = false, maxProofs = 20, signal, onProgress = () => {}, log = () => {} }) {
   const files = listFiles(root);
-  const targets = files.filter(isReviewable);
+  const targets = testsOnly ? [] : files.filter(isReviewable);
   const result = {
-    project: name, model: model.name, startedAt: new Date().toISOString(),
-    state: 'running', filesTotal: targets.length, filesRead: 0, findings: [], problems: [], usage: model.usage,
+    project: name, model: model?.name ?? 'no AI, tests only', startedAt: new Date().toISOString(),
+    state: 'running', filesTotal: targets.length, filesRead: 0, findings: [], problems: [], usage: model?.usage,
   };
   const save = () => { result.updatedAt = new Date().toISOString(); onProgress(result); };
   save();
+  let resultsAreFaked = false;
   try {
+    try {
+      const tests = await checkTests({ root, files, signal, log });
+      result.findings.push(...tests.findings);
+      result.problems.push(...tests.problems);
+      result.checksExamined = tests.checked;
+      resultsAreFaked = tests.resultsAreFaked;
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      result.problems.push(`Your tests could not be checked: ${error.message}`);
+    }
+    save();
+
     for (const file of targets) {
       signal?.throwIfAborted();
       const source = fs.readFileSync(path.join(root, file), 'utf8');
@@ -194,7 +208,7 @@ export async function review({ root, name = path.basename(root), model, maxProof
         const image = await images[language];
         const source = fs.readFileSync(path.join(root, finding.file), 'utf8').replace(/\r\n/g, '\n');
         const { file, line, title, why } = finding;
-        Object.assign(finding, await prove({ model, root, files, suspect: { file, line, title, why }, source, image, language, signal }));
+        Object.assign(finding, await prove({ model, root, files, suspect: { file, line, title, why }, source, image, language, ignoreConftest: resultsAreFaked, signal }));
       } catch (error) {
         if (error.fatal || signal?.aborted) throw error;
         Object.assign(finding, { status: 'unproven', reason: error.message });
