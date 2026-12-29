@@ -54,7 +54,7 @@ async function main() {
   try {
     await runWorker({
       db, config, signal: stop.signal, review, log,
-      createModel: () => createModel({ url, name, key, maxTokens, effort: { suspects: huntEffort, test_suspects: huntEffort, proof: proveEffort } }),
+      createModel: () => createModel({ url, name, key, maxTokens, effort: { suspects: huntEffort, test_suspects: huntEffort, proof: proveEffort, verdict: proveEffort } }),
       checkReady: (signal) => checkReady(config.model, signal),
       notify: createNotifier({ db, push: config.push, log }),
     });
