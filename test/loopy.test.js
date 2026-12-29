@@ -9,7 +9,7 @@ import { after, before, test } from 'node:test';
 import { createModel, parseJson } from '../src/model.js';
 import { listFiles, redact } from '../src/project.js';
 import { toHtml } from '../src/report.js';
-import { applyEdits, codeOnly, mergeReads, review } from '../src/review.js';
+import { applyEdits, codeOnly, mergeReads, missingName, review, surroundings } from '../src/review.js';
 
 const PY = `def average(numbers):
     """Return the mean, or 0 for an empty list."""
@@ -146,6 +146,10 @@ test('a stopped run still gives a report', async () => {
 });
 
 test('helpers', () => {
+  const texts = { 'src/a.ts': "import './a.css';\nimport { b } from './b';", 'src/a.css': 'p{}', 'src/b.ts': 'export const b = 1;', 'src/page.ts': "import { a } from './a';", 'src/other.ts': 'let x;' };
+  assert.deepEqual(surroundings('src/a.ts', texts['src/a.ts'], Object.keys(texts), (f) => texts[f]).map((f) => f.file), ['src/a.css', 'src/page.ts', 'src/b.ts']);
+  assert.equal(missingName('let a = 1', 'let a = newest()', 'TypeError: newest is not a function'), 'newest');
+  assert.equal(missingName('stops[9].focus()', 'stops[0]?.focus()', 'TypeError: focus is not a function'), undefined);
   const s = (line, title, kind = 'bug') => ({ kind, line, title, why: title, file: 'a.js' });
   const merged = mergeReads([[s(5, 'one'), s(20, 'two')], [s(6, 'uno'), s(5, 'style', 'workaround')], []]);
   assert.deepEqual(merged.map((m) => [m.kind, m.line, m.seen]), [['bug', 5, 2], ['bug', 20, 1], ['workaround', 5, 1]]);

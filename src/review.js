@@ -168,8 +168,10 @@ export function surroundings(file, source, files, read) {
   const mentions = new RegExp(`(import|from|require)\\b[^\\n]*\\b${word.replace(/[^\w]/g, '\\$&')}\\b`);
   const users = files.filter((f) => f !== file && isReviewable(f) && !isTestFile(f)).map((f) => ({ file: f, text: read(f) })).filter((f) => mentions.test(f.text));
   const used = relatedFiles(file, source, files, read).filter((f) => !users.some((u) => u.file === f.file));
+  // Styles can already prevent a problem that the code alone seems to have.
+  const styles = files.filter((f) => f.endsWith('.css') && source.includes(path.basename(f))).map((f) => ({ file: f, text: read(f) }));
   let room = MAX_CHARS;
-  return [...users, ...used].filter((f) => (room -= f.text.length) > 0);
+  return [...styles, ...users, ...used].filter((f) => (room -= f.text.length) > 0);
 }
 
 /** A test can pass and still prove nothing: an invented rule, or an input that never happens.

@@ -88,7 +88,8 @@ export async function runInBox({ image, dir, command, mounts = [], timeoutMs = 6
   const name = `loopy-${randomUUID()}`;
   const user = process.getuid ? ['--user', `${process.getuid()}:${process.getgid()}`] : [];
   const result = await run('docker', [
-    'run', '--rm', '--name', name, '--network', 'none', '--memory', '1g', '--cpus', '1',
+    // On Windows, WSL saves a 1.5 GB file for every crash in a box and can fill the disk. A core limit of 1 stops that (0 does not).
+    'run', '--rm', '--name', name, '--network', 'none', '--memory', '1g', '--cpus', '1', '--ulimit', 'core=1:1',
     '--pids-limit', '256', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges', ...user,
     '-e', 'PYTHONDONTWRITEBYTECODE=1', '-e', 'HOME=/tmp', '-e', `TSX_TSCONFIG_PATH=/work/${TSCONFIG}`,
     '--mount', `type=bind,source=${dir},target=/work`,
